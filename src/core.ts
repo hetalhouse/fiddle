@@ -204,6 +204,29 @@ const nextConfig: NextConfig = {
 export default nextConfig
 `
   )
+  // The stock layout imports next/font/google, which downloads fonts at BUILD time — publish
+  // would then depend on the network. Swap it for a font-free layout (system fonts via globals.css).
+  const layout = path.join(dir, 'src', 'app', 'layout.tsx')
+  if (fs.existsSync(layout)) {
+    fs.writeFileSync(
+      layout,
+      `import type { Metadata } from 'next'
+import './globals.css'
+
+export const metadata: Metadata = {
+  title: 'fiddle'
+}
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <body>{children}</body>
+    </html>
+  )
+}
+`
+    )
+  }
 }
 
 export function writeMeta(dir: string, meta: FiddleMeta): void {
