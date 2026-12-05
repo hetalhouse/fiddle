@@ -95,9 +95,16 @@ and injects a **Playwright smoke test + `CLAUDE.md`** into every new fiddle by d
 
 ## Frameworks
 
-`fiddle list` shows what's available. Currently **8 delegate** (React, Vue, Svelte, Solid, Preact,
-Lit, Qwik, Vanilla — all via Vite) and **6 builtin** (three, d3, rxjs, svg, tween, node). Adding one
-is a single registry row.
+`fiddle list` shows what's available. Currently **10 delegate** (React, Vue, Svelte, Solid, Preact,
+Lit, Qwik, Vanilla — all via Vite; Angular via its CLI; **Next.js** via `create-next-app`) and
+**6 builtin** (three, d3, rxjs, svg, tween, node). Adding one is a single registry row.
+
+**Next.js fiddles** are scaffolded as App Router + TypeScript and rewritten for **static export**
+(`output: 'export'`) so they publish like any other built fiddle. `next dev` runs on port 5173. The
+served base path is baked at build time, so `fiddle publish`/`preview` always rebuild a Next fiddle
+with `FIDDLE_BASE_PATH=<mount>/f/next/<name>` (a plain `fiddle build` gives a root-served `out/`).
+Static export means no server features: no route handlers, middleware, ISR or `next/image`
+optimization — client components and server components rendered at build time are fine.
 
 ## Configuration
 

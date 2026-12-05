@@ -3,6 +3,7 @@ import net from 'node:net'
 import fs from 'node:fs'
 import path from 'node:path'
 import { serveDir } from './serve.js'
+import { isNext } from './core.js'
 
 const PORT = 5199
 
@@ -41,7 +42,7 @@ export async function captureFiddle(dir: string, out: string): Promise<boolean> 
 
   let server: ChildProcess | undefined
   try {
-    server = spawn('npm', ['run', 'dev', '--', '--port', String(PORT), '--strictPort'], {
+    server = spawn('npm', ['run', 'dev', '--', '--port', String(PORT), ...(isNext(dir) ? [] : ['--strictPort'])], {
       cwd: dir,
       stdio: 'ignore',
       detached: true
