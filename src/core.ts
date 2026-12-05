@@ -43,9 +43,14 @@ export function runShell(cmd: string, cwd: string): Promise<void> {
  * timeout. Never throws, never inherits stdio. For publishing an archive where
  * a decade-old `npm install` may fail or hang — we skip it and move on.
  */
-export function tryShell(cmd: string, cwd: string, timeoutMs = 120_000): Promise<boolean> {
+export function tryShell(
+  cmd: string,
+  cwd: string,
+  timeoutMs = 120_000,
+  env: NodeJS.ProcessEnv = {}
+): Promise<boolean> {
   return new Promise((resolve) => {
-    const child = spawn(cmd, { cwd, stdio: 'ignore', shell: true, detached: true })
+    const child = spawn(cmd, { cwd, stdio: 'ignore', shell: true, detached: true, env: { ...process.env, ...env } })
     const timer = setTimeout(() => {
       try {
         process.kill(-child.pid!, 'SIGKILL') // kill the whole process group (npm children)
@@ -162,6 +167,45 @@ export function injectDefaults(dir: string, framework: string, name: string, bro
   }
 }
 
+/** Is this directory a Next.js project (has a next.config.*)? */
+export function isNext(dir: string): boolean {
+  return ['ts', 'js', 'mjs', 'cjs'].some((e) => fs.existsSync(path.join(dir, `next.config.${e}`)))
+}
+
+/**
+ * The served base path of a Next fiddle in the assembled portfolio. Next bakes `basePath` into
+ * every asset URL and the client router at BUILD time, so `publish` builds with this in
+ * `FIDDLE_BASE_PATH` (see `configureNext`) rather than rewriting the output afterwards.
+ */
+export function nextBasePath(framework: string, name: string, base = '/'): string {
+  return `${base}f/${framework}/${name}`.replace(/\/{2,}/g, '/')
+}
+
+/**
+ * Rewrite a fresh create-next-app's config for fiddle: static export (`out/`, no server — the
+ * portfolio is static hosting), unoptimized images, trailing slashes (`/about/` → about/index.html),
+ * and a `basePath` read from `FIDDLE_BASE_PATH` — empty for `next dev`, set by `fiddle publish`.
+ */
+export function configureNext(dir: string): void {
+  for (const e of ['ts', 'js', 'mjs', 'cjs']) fs.rmSync(path.join(dir, `next.config.${e}`), { force: true })
+  fs.writeFileSync(
+    path.join(dir, 'next.config.ts'),
+    `import type { NextConfig } from 'next'
+
+// fiddle: static export so \`fiddle publish\` can host this on static pages. FIDDLE_BASE_PATH is set
+// by publish (e.g. /fiddles/f/next/<name>); it is empty for \`next dev\`.
+const nextConfig: NextConfig = {
+  output: 'export',
+  trailingSlash: true,
+  images: { unoptimized: true },
+  basePath: process.env.FIDDLE_BASE_PATH || ''
+}
+
+export default nextConfig
+`
+  )
+}
+
 export function writeMeta(dir: string, meta: FiddleMeta): void {
   fs.writeFileSync(path.join(dir, '.fiddle.json'), JSON.stringify(meta, null, 2) + '\n')
 }
@@ -176,6 +220,7 @@ export function writeMeta(dir: string, meta: FiddleMeta): void {
  * no CLAUDE.md) — which then needed a manual `fiddle adopt` to recover.
  */
 export function finalizeFiddle(dir: string, framework: string, name: string, start: string, browser: boolean): void {
+  if (framework === 'next') configureNext(dir)
   injectDefaults(dir, framework, name, browser)
   writeMeta(dir, { framework, name, start, createdAt: new Date().toISOString() })
 }

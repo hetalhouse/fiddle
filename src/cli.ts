@@ -16,7 +16,9 @@ import {
   getEntry,
   humanizeName,
   inferStart,
+  isNext,
   listCollection,
+  nextBasePath,
   nextNumber,
   openInEditor,
   openTerminal,
@@ -255,16 +257,19 @@ program
     console.log(banner(`create · ${framework}`))
     console.log(c.dim(`  → ${target}\n`))
     if (entry.provider === 'delegate') {
+      const scaffoldName = entry.lowercase ? dirName.toLowerCase() : dirName
+      const scaffolded = path.join(fwDir, scaffoldName)
       try {
-        await runShell(entry.run!.replace(/{name}/g, dirName), fwDir)
+        await runShell(entry.run!.replace(/{name}/g, scaffoldName), fwDir)
       } catch (e) {
         // Modern scaffolders (create-vite) can exit non-zero yet still produce the
         // project — an interactive prompt, or an auto-started dev server the user
         // Ctrl-C's (SIGINT → non-zero). Don't orphan a scaffolded dir: if the project
         // landed, register it anyway; only re-throw if nothing was created.
-        if (!fs.existsSync(path.join(target, 'package.json'))) throw e
+        if (!fs.existsSync(path.join(scaffolded, 'package.json'))) throw e
         console.log(c.amber('  ! scaffolder exited non-zero but the project is there — registering it anyway'))
       }
+      if (scaffolded !== target) fs.renameSync(scaffolded, target) // package.json keeps the lowercase npm name
     } else {
       copyTemplate(entry.dir!, target)
     }
@@ -417,7 +422,8 @@ program
       if (!isBrowser(readMeta(dir).start)) throw new Error(`${friendly(dir)} is a node fiddle — nothing to showcase`)
       if (!quiet) console.log(banner(`build · ${friendly(dir)}`))
       if (!fs.existsSync(path.join(dir, 'node_modules'))) await runShell(NPM_INSTALL, dir)
-      await runShell('npm run build -- --base=./', dir) // relative base → works under /f/<fw>/<name>/
+      // Next takes no --base flag: its config reads FIDDLE_BASE_PATH (unset → a root-served `out/`).
+      await runShell(isNext(dir) ? 'npm run build' : 'npm run build -- --base=./', dir) // relative base → works under /f/<fw>/<name>/
       if (!quiet) console.log(`\n  ✓ built → ${c.green('dist/')}\n`)
     }
 
@@ -499,7 +505,7 @@ function staticAssetsOk(dir: string): boolean {
  * modern toolchain, but the bundle they shipped still renders. Prefer it.
  */
 function builtDir(dir: string): string | null {
-  for (const name of ['dist', 'build']) {
+  for (const name of ['dist', 'build', 'out']) {
     const p = path.join(dir, name)
     try {
       if (fs.statSync(p).isDirectory() && fs.readdirSync(p).length) return p
@@ -584,7 +590,7 @@ function sourceFiles(dir: string, max = 15): string[] {
 }
 
 // Directories whose contents are build artifacts / deps, never source to show.
-const SRC_SKIP_DIRS = new Set(['node_modules', 'dist', 'build', '.git', '.angular', 'coverage', '.vite'])
+const SRC_SKIP_DIRS = new Set(['node_modules', 'dist', 'build', '.git', '.angular', 'coverage', '.vite', '.next', 'out'])
 // Noise files that add nothing to a source view.
 const SRC_SKIP_FILES = new Set(['package-lock.json', 'yarn.lock', 'pnpm-lock.yaml', 'claude.md'])
 
@@ -702,11 +708,19 @@ async function assembleFiddle(
   let kind: 'built' | 'static' | 'src' = 'src'
 
   if (mode === 'build') {
-    let out = builtDir(it.dir)
+    const next = isNext(it.dir)
+    // A Next `out/` has its basePath baked at build time, so a stale one (a plain `fiddle build`,
+    // or `next build` by hand) is wrong for /f/<fw>/<name>/ — always rebuild it; never reuse it.
+    let out = next ? null : builtDir(it.dir)
     if (!out && doBuild) {
       const installed = fs.existsSync(path.join(it.dir, 'node_modules')) || (await tryShell(NPM_INSTALL, it.dir, 120_000))
       if (installed) {
-        await tryShell('npm run build -- --base=./', it.dir, 120_000)
+        if (next) {
+          fs.rmSync(path.join(it.dir, 'out'), { recursive: true, force: true })
+          await tryShell('npm run build', it.dir, 240_000, { FIDDLE_BASE_PATH: nextBasePath(it.framework, it.name, base) })
+        } else {
+          await tryShell('npm run build -- --base=./', it.dir, 120_000)
+        }
         out = builtDir(it.dir)
       }
     }
@@ -714,7 +728,8 @@ async function assembleFiddle(
       fs.rmSync(dest, { recursive: true, force: true })
       fs.mkdirSync(dest, { recursive: true })
       fs.cpSync(out, dest, { recursive: true })
-      rebaseBuiltDist(dest, it.framework, it.name, base)
+      if (!next) rebaseBuiltDist(dest, it.framework, it.name, base) // (Next is already built at its served path)
+      if (next) fs.writeFileSync(path.join(dest, '.nojekyll'), '') // keep GitHub Pages from dropping /_next/
       hideDeadRibbons(dest)
       // A built fiddle serves only its compiled dist — also ship the original
       // source so the gallery's "source" view shows real code, not the bundle.

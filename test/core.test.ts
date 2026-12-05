@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { nextNumber, resolveFiddle, frameworkDir, getEntry, inferStart, finalizeFiddle, readMeta } from '../src/core.ts'
+import { nextNumber, resolveFiddle, frameworkDir, getEntry, inferStart, finalizeFiddle, readMeta, configureNext, isNext, nextBasePath } from '../src/core.ts'
 import { resolveHome } from '../src/config.ts'
 
 /** Point the collection home at a fresh temp dir for the next call. */
@@ -88,4 +88,26 @@ test('react delegate is pinned + non-interactive-friendly (no @latest drift)', (
   assert.match(run, /create vite@\d/) // pinned to a major, not @latest
   assert.match(run, /--template react-ts/) // framework/variant stays non-interactive
   assert.doesNotMatch(run, /@latest/)
+})
+
+test('next delegate is pinned, non-interactive, and runs dev on 5173', () => {
+  const e = getEntry('next')
+  assert.equal(e.provider, 'delegate')
+  assert.match(e.run ?? '', /create-next-app@16/) // pinned major
+  assert.match(e.run ?? '', /--yes/) // no prompts
+  assert.match(e.run ?? '', /--skip-install/)
+  assert.match(e.start, /--port 5173/) // matches the injected Playwright baseURL
+})
+
+test('configureNext: static export + basePath from FIDDLE_BASE_PATH; nextBasePath honors the gallery mount', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'fiddle-next-'))
+  fs.writeFileSync(path.join(d, 'next.config.mjs'), 'export default {}')
+  assert.equal(isNext(d), true)
+  configureNext(d)
+  assert.equal(fs.existsSync(path.join(d, 'next.config.mjs')), false) // replaced, not duplicated
+  const cfg = fs.readFileSync(path.join(d, 'next.config.ts'), 'utf8')
+  assert.match(cfg, /output: 'export'/)
+  assert.match(cfg, /process\.env\.FIDDLE_BASE_PATH/)
+  assert.equal(nextBasePath('next', 'fiddle-0001-a', '/fiddles/'), '/fiddles/f/next/fiddle-0001-a')
+  assert.equal(nextBasePath('next', 'fiddle-0001-a'), '/f/next/fiddle-0001-a')
 })

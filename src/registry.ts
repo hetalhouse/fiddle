@@ -9,6 +9,8 @@ export interface TemplateEntry {
   /** the dev/run command recorded into `.fiddle.json` for `fiddle start`. */
   start: string
   label: string
+  /** delegate: the scaffolder rejects capitals (npm naming) — scaffold under the lowercased name, then rename the dir. */
+  lowercase?: boolean
 }
 
 /** Shorthand for a Vite-scaffolded framework (delegate → the official create-vite template). */
@@ -50,6 +52,17 @@ export const REGISTRY: Record<string, TemplateEntry> = {
     run: 'npm create @angular@19 {name} -- --defaults --skip-git --skip-install --style=css --ssr=false',
     start: 'npm start',
     label: 'Angular 19 (CLI, standalone)'
+  },
+  // Next.js has its own scaffolder (not create-vite). Pinned @16 (Node >=20.9). Tailwind/AGENTS.md
+  // off — fiddles are plain-CSS sandboxes with their own CLAUDE.md. `finalizeFiddle` then rewrites
+  // next.config.ts for static export so `fiddle publish` can serve it under /f/next/<name>/.
+  // Dev runs on 5173 so the injected Playwright config (baseURL :5173) works unchanged.
+  next: {
+    provider: 'delegate',
+    run: 'npm_config_yes=true npx create-next-app@16 {name} --ts --app --eslint --src-dir --import-alias "@/*" --no-tailwind --no-agents-md --no-react-compiler --use-npm --skip-install --disable-git --yes',
+    start: 'npm run dev -- --port 5173',
+    label: 'Next.js 16 (App Router, static export)',
+    lowercase: true // create-next-app refuses "fiddle-0001-HelloNext"
   },
   vue: vite('vue-ts', 'Vue 3 + Vite (TS)'),
   svelte: vite('svelte-ts', 'Svelte + Vite (TS)'),
