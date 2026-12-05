@@ -1,6 +1,6 @@
 {
   "name": "@hetalhouse/fiddle",
-  "version": "0.2.9",
+  "version": "0.3.0",
   "description": "Scaffold and run throwaway framework sandboxes ('fiddles') — delegates to official scaffolders (Vite, Angular CLI…) where they exist, ships curated templates where they don't.",
   "type": "module",
   "bin": {
@@ -31,6 +31,8 @@
     "vite",
     "react",
     "vue",
+    "next",
+    "nextjs",
     "three",
     "d3"
   ],
