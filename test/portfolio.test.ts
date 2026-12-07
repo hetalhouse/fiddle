@@ -55,3 +55,23 @@ test('empty meta fields are omitted from the manifest (kept lean)', () => {
   ])
   assert.ok(!('title' in m[0]) && !('desc' in m[0]) && !('tags' in m[0]))
 })
+
+test('shellHtml uses the Flatly palette with Lato embedded — no external font requests, no leftover phosphor green', () => {
+  const html = shellHtml(buildManifest([{ framework: 'three', name: 'fiddle-0001-a', friendly: 'spin', hasThumb: false }]))
+  assert.match(html, /--phos:#0f7360/) // Flatly teal accent
+  assert.match(html, /--phos-bg:#2c3e50/) // navy header band
+  assert.match(html, /font-family:"Lato";font-style:normal;font-weight:400/)
+  assert.doesNotMatch(html, /font-family:"Lato";font-style:normal;font-weight:700/) // unused → not embedded (~31 KB saved)
+  assert.match(html, /src:url\(data:font\/woff2;base64,[A-Za-z0-9+/=]{1000,}\)/) // embedded, not fetched
+  assert.doesNotMatch(html, /fonts\.(googleapis|gstatic)\.com/) // self-contained: no third-party font host
+  assert.doesNotMatch(html, /<link[^>]+(stylesheet|preload)/) // …and no extra requests of any kind
+  assert.doesNotMatch(html, /33ff33|51,\s*255,\s*51/i) // the old phosphor green is gone, including glows
+})
+
+test('latoFaceCss emits the requested weights (both by default) and is cached', async () => {
+  const { latoFaceCss } = await import('../src/fonts.ts')
+  const both = latoFaceCss()
+  assert.equal((both.match(/@font-face/g) ?? []).length, 2)
+  assert.equal((latoFaceCss([400]).match(/@font-face/g) ?? []).length, 1)
+  assert.equal(latoFaceCss([400, 700]), both) // second call returns the cached string
+})

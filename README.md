@@ -51,7 +51,7 @@ fiddle publish                  # + push it to your configured repo
 ```
 
 `publish` builds every browser fiddle, captures a thumbnail, and generates a **self-contained
-portfolio shell** — phosphor/CRT aesthetic, sidebar grouped by framework, each fiddle live in an
+portfolio shell** — Flatly palette + embedded Lato, sidebar grouped by framework, each fiddle live in an
 iframe, deep-linkable. Add a fiddle, `publish`, and it's *in the portfolio*. Zero manual plumbing.
 
 ### The README is the story
