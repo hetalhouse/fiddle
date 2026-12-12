@@ -167,6 +167,42 @@ export function shellHtml(
   .tab:hover{color:var(--phos)}
   .tab.active{color:var(--phos);background:var(--panel);border-color:var(--line)}
   .code pre{margin:0;flex:1;overflow:auto;padding:16px 18px;font-family:var(--mono);font-size:12.5px;line-height:1.55;color:var(--text);white-space:pre;tab-size:2}
+  /* source view: file tree rail + open-file tabs + line numbers */
+  .code{flex-direction:row}
+  .cview{flex:1;min-width:0;display:flex;flex-direction:column}
+  .ftree{width:240px;flex:none;border-right:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0;overflow:auto;font-family:var(--mono);font-size:12.5px}
+  .code.notree .ftree,.code.notree .cfiles{display:none}
+  .ftree .fh{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);padding:12px 14px 8px;flex:none}
+  .ftree .flist{flex:1;padding:0 6px 8px}
+  .trow{display:flex;align-items:center;gap:6px;width:100%;text-align:left;border:0;background:none;color:var(--text);font:inherit;padding:4px 8px;border-radius:6px;cursor:pointer;white-space:nowrap}
+  .trow:hover{background:var(--panel-2)}
+  .trow.sel{background:#e6eeec;color:var(--phos);font-weight:700}
+  .trow .ch{width:10px;flex:none;color:var(--muted);font-size:10px}
+  .trow .bd{width:18px;flex:none;text-align:center;color:var(--muted);font-size:10px;font-weight:700}
+  .trow .nm{overflow:hidden;text-overflow:ellipsis}
+  .trow .ct,.trow .st{margin-left:auto;padding-left:8px;font-size:11px;color:var(--muted)}
+  .trow .st{color:#8f5c0b}
+  .kids{margin-left:14px;border-left:1px solid var(--line);padding-left:2px}
+  .ftree .ff{flex:none;border-top:1px solid var(--line);padding:8px 14px;display:flex;gap:14px;position:sticky;bottom:0;background:var(--panel)}
+  .ftree .ff button{border:0;background:none;color:var(--phos);font:inherit;font-size:12px;cursor:pointer;padding:0}
+  .ftree .ff button:hover{text-decoration:underline}
+  .tab .x{margin-left:8px;opacity:.55;font-size:13px;line-height:1}.tab .x:hover{opacity:1}
+  .cbar{display:flex;align-items:center;gap:10px;padding:6px 14px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:12px;color:var(--muted);flex:none;background:var(--panel)}
+  .cbar .cpath{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cbar .cpath b{color:var(--text)}
+  .cbar .csp{flex:1}
+  .cbar a,.cbar button{font:inherit;font-size:11.5px;color:var(--phos);background:none;border:1px solid var(--line);border-radius:6px;padding:2px 9px;cursor:pointer;text-decoration:none;white-space:nowrap}
+  .cbar a:hover,.cbar button:hover{border-color:var(--phos)}
+  .cbar .cfiles{display:none}
+  .cbody{flex:1;min-height:0;overflow:auto;display:flex;align-items:flex-start;background:var(--panel)}
+  .cbody .gut{position:sticky;left:0;flex:none;background:var(--panel);border-right:1px solid var(--line);color:#8d8f91;text-align:right;white-space:pre;user-select:none;padding:16px 10px 16px 14px;font-family:var(--mono);font-size:12.5px;line-height:1.55;min-height:100%}
+  .cbody pre{flex:1 0 auto;overflow:visible;margin:0;padding:16px 18px;min-height:100%}
+  .tc{color:#6c6f72;font-style:italic}.ts{color:#0f7360}.tk{color:#a8325e}.tn{color:#8f5c0b}
+  @media(max-width:720px){
+    .ftree{position:absolute;z-index:3;left:0;top:0;bottom:0;width:min(80%,280px);box-shadow:6px 0 18px rgba(33,37,41,.2);transform:translateX(-102%);transition:transform .18s}
+    .code.tree-open .ftree{transform:none}
+    .cbar .cfiles{display:inline-block}
+    .cbar .cmeta{display:none}
+  }
   .empty{flex:1;display:grid;place-items:center;color:var(--muted);font-family:var(--mono);font-size:13px}
   aside::-webkit-scrollbar{width:8px}aside::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px}
   /* mobile: the 300px sidebar becomes an off-canvas drawer; the stage gets the screen */
@@ -207,7 +243,7 @@ export function shellHtml(
     <div class="empty" id="empty">select a fiddle from the left</div>
     <div class="stage" id="stage" style="display:none">
       <iframe id="frame" allowfullscreen allow="fullscreen"></iframe>
-      <div class="code" id="code"><div class="tabs" id="tabs"></div><pre id="src"></pre></div>
+      <div class="code" id="code"><div class="ftree" id="ftree" aria-label="source files"></div><div class="cview"><div class="tabs" id="tabs"></div><div class="cbar"><button class="cfiles" id="cfiles" type="button">☰ Files</button><span class="cpath" id="cpath"></span><span class="csp"></span><span class="cmeta" id="cmeta"></span><a id="craw" target="_blank" rel="noopener">raw ↗</a><button id="ccopy" type="button">Copy</button></div><div class="cbody" id="cbody"><div class="gut" id="gut" aria-hidden="true"></div><pre id="src"></pre></div></div></div>
     </div>
   </main>
 <script>
@@ -270,6 +306,7 @@ export function shellHtml(
     code.style.display = showCode ? 'flex' : 'none';
     frame.style.display = showCode ? 'none' : 'block';
     codeBtn.textContent = showCode ? '▶ preview' : '</> source';
+    if(!showCode && current) history.replaceState(null,'','#'+current.framework+'/'+current.name);
   }
   // Mobile drawer: ☰ toggles the sidebar; picking a fiddle closes it.
   function toggleNav(force){ document.body.classList.toggle('nav-open', force); }
@@ -294,23 +331,141 @@ export function shellHtml(
     location.hash = f.framework + '/' + f.name;
   }
   function toggleCode(){ if(current){ setView(!codeOn); if(codeOn) loadCode(current); } }
-  function loadCode(f, startFile){
-    const base = f.url.replace(/[^/]*$/, '');
-    const files = (f.files && f.files.length) ? f.files : ['index.html'];
-    const start = Math.max(0, files.indexOf(startFile)); // e.g. the "… readme" link opens on the README tab
-    tabs.innerHTML=''; src.textContent='loading…';
-    files.forEach((fp,i)=>{
-      const t=document.createElement('button'); t.className='tab'+(i===start?' active':''); t.textContent=fp;
-      t.onclick=()=>{ tabs.querySelectorAll('.tab.active').forEach(x=>x.classList.remove('active')); t.classList.add('active'); fetchFile(base+fp); };
+  // ---- source view: file tree + open-file tabs + line numbers + light syntax colour ----
+  // Small flat fiddles keep plain tabs; bigger ones get a collapsible tree rail.
+  const ftree=document.getElementById('ftree'), cpath=document.getElementById('cpath'), cmeta=document.getElementById('cmeta'),
+        ccopy=document.getElementById('ccopy'), craw=document.getElementById('craw'), gut=document.getElementById('gut'),
+        cbody=document.getElementById('cbody');
+  const ENTRY_GUESS=['src/App.tsx','src/App.jsx','src/App.vue','src/App.svelte','src/main.tsx','src/main.ts','src/main.jsx','src/index.tsx','src/index.ts','app.js','main.js','index.html'];
+  const COLOURED=/\\.(?:js|jsx|mjs|cjs|ts|tsx|json|css|html|vue|svelte)$/i;
+  const TOK=/(\\/\\*[\\s\\S]*?\\*\\/|<!--[\\s\\S]*?-->|\\/\\/[^\\n]*)|("(?:\\\\.|[^"\\\\\\n])*"|'(?:\\\\.|[^'\\\\\\n])*'|\`(?:\\\\.|[^\`\\\\])*\`)|\\b(import|from|export|default|const|let|var|function|return|if|else|for|while|switch|case|break|continue|new|class|extends|async|await|try|catch|throw|typeof|instanceof|interface|type|enum|public|private|readonly|true|false|null|undefined|this|void|of|in|as)\\b|\\b(\\d+(?:\\.\\d+)?)\\b/g;
+  const BADGE={ts:'TS',tsx:'TS',js:'JS',jsx:'JS',mjs:'JS',cjs:'JS',json:'{}',css:'#',scss:'#',html:'<>',md:'i',markdown:'i',svg:'◇',vue:'V',svelte:'S'};
+  let cFid=null, cFiles=[], cOpen=[], cCur=null, cDirs=new Set(), cTree=true, cTok=0;
+  const cCache=new Map();
+  const cBase=f=>f.url.replace(/[^/]*$/, '');
+  const isReadme=p=>/^readme\\.(md|markdown)$/i.test(p);
+  const baseName=p=>p.split('/').pop();
+  function escHtml(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
+  function colour(text){
+    let out='', last=0, m; TOK.lastIndex=0;
+    while((m=TOK.exec(text))){
+      out+=escHtml(text.slice(last,m.index));
+      out+='<span class="t'+(m[1]?'c':m[2]?'s':m[3]?'k':'n')+'">'+escHtml(m[0])+'</span>';
+      last=TOK.lastIndex;
+    }
+    return out+escHtml(text.slice(last));
+  }
+  function pickEntry(files){
+    for(const g of ENTRY_GUESS) if(files.includes(g)) return g;
+    return files.find(p=>!isReadme(p)&&!p.includes('/')&&/\\.(?:html|jsx?|tsx?|vue)$/i.test(p)) || files[0];
+  }
+  function buildTree(files){
+    const root={dirs:{},files:[],path:''};
+    files.forEach(p=>{
+      const parts=p.split('/'); let n=root;
+      parts.slice(0,-1).forEach((d,i)=>{ n=n.dirs[d]||(n.dirs[d]={dirs:{},files:[],path:parts.slice(0,i+1).join('/')}); });
+      n.files.push(p);
+    });
+    return root;
+  }
+  const countFiles=n=>n.files.length+Object.values(n.dirs).reduce((a,d)=>a+countFiles(d),0);
+  function paintNode(n, into, entry){
+    Object.keys(n.dirs).sort().forEach(function(name){
+      const d=n.dirs[name], open=cDirs.has(d.path);
+      const row=document.createElement('button'); row.className='trow dir'; row.setAttribute('aria-expanded', open);
+      const ch=document.createElement('span'); ch.className='ch'; ch.textContent=open?'▾':'▸';
+      const lb=document.createElement('span'); lb.className='nm'; lb.textContent=name;
+      const ct=document.createElement('span'); ct.className='ct'; ct.textContent=countFiles(d);
+      row.append(ch, lb, ct);
+      row.onclick=function(){ open?cDirs.delete(d.path):cDirs.add(d.path); paintTree(); };
+      into.appendChild(row);
+      if(open){ const kids=document.createElement('div'); kids.className='kids'; paintNode(d, kids, entry); into.appendChild(kids); }
+    });
+    n.files.slice().sort((a,b)=>isReadme(a)?-1:isReadme(b)?1:a.localeCompare(b)).forEach(function(p){
+      const row=document.createElement('button'); row.className='trow file'+(p===cCur?' sel':''); row.title=p;
+      if(p===cCur) row.setAttribute('aria-current','true');
+      const bd=document.createElement('span'); bd.className='bd'; bd.textContent=BADGE[(p.split('.').pop()||'').toLowerCase()]||'·';
+      const lb=document.createElement('span'); lb.className='nm'; lb.textContent=baseName(p);
+      row.append(bd, lb);
+      if(p===entry||isReadme(p)){ const st=document.createElement('span'); st.className='st'; st.title=p===entry?'entry point':'readme'; st.textContent=p===entry?'★':'ⓘ'; row.appendChild(st); }
+      row.onclick=function(){ showFile(p); code.classList.remove('tree-open'); };
+      into.appendChild(row);
+    });
+  }
+  function paintTree(){
+    const keep=ftree.scrollTop; ftree.textContent='';
+    const head=document.createElement('div'); head.className='fh'; head.textContent='Files · '+cFiles.length; ftree.appendChild(head);
+    const list=document.createElement('div'); list.className='flist'; ftree.appendChild(list);
+    paintNode(buildTree(cFiles), list, pickEntry(cFiles));
+    const foot=document.createElement('div'); foot.className='ff';
+    [['expand all',function(){ (function w(n){ Object.values(n.dirs).forEach(d=>{cDirs.add(d.path);w(d);}); })(buildTree(cFiles)); paintTree(); }],
+     ['collapse all',function(){ cDirs.clear(); paintTree(); }]].forEach(function(a){
+      const b=document.createElement('button'); b.textContent=a[0]; b.onclick=a[1]; foot.appendChild(b);
+    });
+    ftree.appendChild(foot); ftree.scrollTop=keep;
+  }
+  function paintTabs(){
+    tabs.textContent='';
+    cOpen.forEach(function(p){
+      const dupe=cOpen.some(q=>q!==p&&baseName(q)===baseName(p));
+      const parts=p.split('/'); const label=dupe&&parts.length>1?parts.slice(-2).join('/'):baseName(p);
+      const t=document.createElement('button'); t.className='tab'+(p===cCur?' active':''); t.title=p; t.textContent=label;
+      t.onclick=function(){ showFile(p); };
+      if(cTree&&cOpen.length>1){
+        const x=document.createElement('span'); x.className='x'; x.textContent='×'; x.title='close';
+        x.onclick=function(e){ e.stopPropagation(); closeTab(p); };
+        t.appendChild(x);
+      }
       tabs.appendChild(t);
     });
-    fetchFile(base+files[start]);
   }
-  async function fetchFile(url){
-    try{ const r=await fetch(url); src.textContent = r.ok ? await r.text() : '// '+r.status+' — '+url; }
-    catch(e){ src.textContent='// could not load '+url; }
-    src.scrollTop=0;
+  function closeTab(p){
+    const i=cOpen.indexOf(p); if(i<0) return; cOpen.splice(i,1);
+    if(p===cCur) showFile(cOpen[Math.min(i,cOpen.length-1)]||pickEntry(cFiles)); else paintTabs();
   }
+  function paintBar(p){
+    cpath.textContent='';
+    const parts=p.split('/'), last=parts.pop();
+    if(parts.length) cpath.appendChild(document.createTextNode(parts.join(' / ')+' / '));
+    const b=document.createElement('b'); b.textContent=last; cpath.appendChild(b);
+    craw.href=cBase(cFid)+p.split('/').map(encodeURIComponent).join('/');
+  }
+  function fetchText(url){
+    if(cCache.has(url)) return Promise.resolve(cCache.get(url));
+    return fetch(url).then(r=>r.ok?r.text():'// '+r.status+' — '+url, ()=>'// could not load '+url).then(function(t){ cCache.set(url,t); return t; });
+  }
+  function showFile(p){
+    if(!cOpen.includes(p)) cOpen.push(p);
+    cCur=p; const tok=++cTok, fid=cFid;
+    if(cTree) paintTree();
+    paintTabs(); paintBar(p);
+    src.textContent='loading…'; gut.textContent=''; cmeta.textContent='';
+    history.replaceState(null,'','#'+fid.framework+'/'+fid.name+'/'+encodeURI(p));
+    fetchText(cBase(fid)+p).then(function(t){
+      if(tok!==cTok) return; // a newer file/fiddle was chosen meanwhile
+      const n=t.replace(/\\n$/,'').split('\\n').length;
+      gut.textContent=Array.from({length:n},(_,i)=>i+1).join('\\n');
+      if(COLOURED.test(p)&&t.length<300000) src.innerHTML=colour(t); else src.textContent=t;
+      cmeta.textContent=n+' lines'; cbody.scrollTop=0; cbody.scrollLeft=0;
+      ccopy.onclick=function(){
+        const done=function(){ ccopy.textContent='Copied'; setTimeout(function(){ ccopy.textContent='Copy'; },1200); };
+        try{ navigator.clipboard.writeText(t).then(done,function(){}); }catch(e){}
+      };
+    });
+  }
+  function loadCode(f, startFile){
+    cFid=f; cFiles=(f.files&&f.files.length)?f.files:['index.html'];
+    cTree=cFiles.length>6 || (cFiles.length>3 && cFiles.some(p=>p.includes('/'))); // flat little fiddles keep plain tabs
+    code.classList.toggle('notree', !cTree); code.classList.remove('tree-open');
+    const start=(startFile&&cFiles.includes(startFile))?startFile:pickEntry(cFiles);
+    const readme=cFiles.find(isReadme);
+    cOpen = cTree ? ((readme&&readme!==start)?[readme]:[]) : cFiles.slice();
+    cDirs=new Set(); const segs=start.split('/'); segs.slice(0,-1).forEach((d,i)=>cDirs.add(segs.slice(0,i+1).join('/')));
+    if(cFiles.some(p=>p.startsWith('src/'))) cDirs.add('src');
+    showFile(start);
+  }
+  document.getElementById('cfiles').onclick=function(){ code.classList.toggle('tree-open'); };
+  cbody.addEventListener('click',function(){ code.classList.remove('tree-open'); });
   function itemEl(f){
     const it=document.createElement('div'); it.className='item'; it.dataset.key=f.framework+'/'+f.name;
     const isFav = (f.framework+'/'+f.name) === FAVORITE;
@@ -370,7 +525,9 @@ export function shellHtml(
   }
   const hash = location.hash.slice(1);
   if(hash.includes('/')){
-    const [fw,name]=hash.split('/'); landOn(fw,name);
+    const seg=hash.split('/'), fw=seg[0], name=seg[1];
+    let file=''; try{ file=decodeURIComponent(seg.slice(2).join('/')); }catch(e){}
+    if(landOn(fw,name) && file){ const f=FIDDLES.find(x=>x.framework===fw&&x.name===name); if(f&&(f.files||[]).includes(file)){ setView(true); loadCode(f,file); } }
   } else if(hash){
     landOnFramework(hash);
   } else if(FAVORITE){
