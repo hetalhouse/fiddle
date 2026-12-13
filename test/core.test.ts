@@ -111,3 +111,21 @@ test('configureNext: static export + basePath from FIDDLE_BASE_PATH; nextBasePat
   assert.equal(nextBasePath('next', 'fiddle-0001-a', '/fiddles/'), '/fiddles/f/next/fiddle-0001-a')
   assert.equal(nextBasePath('next', 'fiddle-0001-a'), '/f/next/fiddle-0001-a')
 })
+
+test('upgradeInsecureHtml: HTTPS gallery stops blocking http:// CDN scripts (the blank ExtJS fiddles)', async () => {
+  const { upgradeInsecureHtml, UPGRADE_INSECURE_META } = await import('../src/core.ts')
+  // lands right after <head>, before any script that would be blocked
+  const a = upgradeInsecureHtml('<html><head><script src="http://cdnjs.cloudflare.com/x.js"></script></head><body></body></html>')
+  assert.ok(a.indexOf(UPGRADE_INSECURE_META) < a.indexOf('<script'))
+  assert.match(a, /<head>\s*<meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests">/)
+  // <head> with attributes, mixed case
+  assert.ok(upgradeInsecureHtml('<HTML><HEAD lang="en"><title>t</title></HEAD></HTML>').includes('<HEAD lang="en">' + UPGRADE_INSECURE_META))
+  // must not mistake <header> for <head>
+  const hdr = upgradeInsecureHtml('<!DOCTYPE html><body><header>h</header></body>')
+  assert.ok(hdr.startsWith('<!DOCTYPE html>' + UPGRADE_INSECURE_META)) // after the doctype, never before (quirks mode)
+  // no doctype, no head: prepend
+  assert.ok(upgradeInsecureHtml('<p>x</p>').startsWith(UPGRADE_INSECURE_META))
+  // idempotent
+  const once = upgradeInsecureHtml('<html><head></head></html>')
+  assert.equal(upgradeInsecureHtml(once), once)
+})
