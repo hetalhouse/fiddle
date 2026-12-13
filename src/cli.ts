@@ -29,6 +29,7 @@ import {
   resolveFiddle,
   runShell,
   tryShell,
+  upgradeInsecureHtml,
   writeMeta
 } from './core.js'
 import { claudeMd, readmeMd } from './defaults.js'
@@ -542,9 +543,12 @@ function hideDeadRibbons(dest: string): void {
   // → broken-image icon. Hide every variant (all 41 camo refs in the archive are this ribbon).
   const style =
     '<style>img[src*="s3.amazonaws.com/github"],img[src*="ribbons/forkme"],img[src*="ribbons%2Fforkme"],img[src*="camo.githubusercontent.com"],img[alt="Fork me on GitHub" i],#githubLink{display:none!important}</style>'
-  if (html.includes(style)) return
-  html = /<\/head>/i.test(html) ? html.replace(/<\/head>/i, `${style}</head>`) : style + html
-  fs.writeFileSync(idx, html)
+  const before = html
+  if (!html.includes(style)) html = /<\/head>/i.test(html) ? html.replace(/<\/head>/i, `${style}</head>`) : style + html
+  // Old fiddles pull libraries from http:// CDN URLs, which an HTTPS gallery blocks as mixed content
+  // (every ExtJS fiddle rendered blank) — have the browser upgrade them.
+  html = upgradeInsecureHtml(html)
+  if (html !== before) fs.writeFileSync(idx, html)
 }
 
 const SRC_EXT = new Set([

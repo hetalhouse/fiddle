@@ -398,3 +398,25 @@ export function rebaseBuiltDist(dest: string, framework: string, name: string, b
     /* no index / unreadable */
   }
 }
+
+/** CSP meta that makes the browser fetch every `http://` subresource over `https://`. */
+export const UPGRADE_INSECURE_META = '<meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests">'
+
+/**
+ * Old fiddles load libraries from `http://` CDN URLs. The gallery is served over HTTPS, so the browser
+ * blocks those as mixed content and the fiddle renders blank. Rather than rewrite every URL (and miss the
+ * ones built in JavaScript), tell the browser to upgrade them. Goes right after `<head>` so it applies to
+ * everything that follows; with no `<head>`, after the doctype (before it would force quirks mode).
+ * Idempotent.
+ */
+export function upgradeInsecureHtml(html: string): string {
+  if (html.includes('upgrade-insecure-requests')) return html
+  const head = /<head(\s[^>]*)?>/i.exec(html)
+  if (head) {
+    const at = head.index + head[0].length
+    return html.slice(0, at) + UPGRADE_INSECURE_META + html.slice(at)
+  }
+  const doctype = /^\s*<!doctype[^>]*>/i.exec(html)
+  const at = doctype ? doctype[0].length : 0
+  return html.slice(0, at) + UPGRADE_INSECURE_META + html.slice(at)
+}
