@@ -75,3 +75,21 @@ test('latoFaceCss emits the requested weights (both by default) and is cached', 
   assert.equal((latoFaceCss([400]).match(/@font-face/g) ?? []).length, 1)
   assert.equal(latoFaceCss([400, 700]), both) // second call returns the cached string
 })
+
+test('source view: file-tree rail, open-file tabs, line-number gutter, deep links — and the inline script still compiles', async () => {
+  const { Script } = await import('node:vm')
+  const html = shellHtml(buildManifest([{ framework: 'react', name: 'fiddle-0001-a', friendly: 'a', hasThumb: false }]))
+  assert.match(html, /id="ftree"/) // the tree rail
+  assert.match(html, /id="gut"/) // line-number gutter
+  assert.match(html, /id="cfiles"/) // phone "☰ Files" drawer toggle
+  assert.match(html, /function buildTree\(/) // tree is built client-side from files[] — no manifest change
+  assert.match(html, /seg\.slice\(2\)/) // #framework/name/path/to/file deep links
+  assert.doesNotMatch(html, /<script[^>]+src=/) // still self-contained: highlighting is built in, no CDN
+  // The page's JS lives in a TS template literal, so one bad backslash/backtick would break the
+  // whole gallery at runtime. Compile every inline script to catch that here instead.
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1])
+  assert.ok(scripts.length >= 1)
+  for (const s of scripts) assert.doesNotThrow(() => new Script(s))
+  // the syntax-colour tokenizer's backslashes survived the template literal intact
+  assert.match(html, /\\\\\./) // `\\.` inside the string-literal alternative
+})
