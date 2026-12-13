@@ -420,3 +420,28 @@ export function upgradeInsecureHtml(html: string): string {
   const at = doctype ? doctype[0].length : 0
   return html.slice(0, at) + UPGRADE_INSECURE_META + html.slice(at)
 }
+
+/**
+ * A static fiddle only renders if the LOCAL scripts its index.html references
+ * actually exist on disk. Many decade-old fiddles point at an app.js/bundle
+ * that was a build artifact never committed — including those = a blank iframe.
+ * Remote/CDN scripts can't be verified, so they're allowed through. HTML comments are ignored: an IE-only
+ * `<!--[if lt IE 9]> <script src="html5shiv.js">` shim never loads on a modern browser, and a missing one
+ * must not demote an otherwise-live fiddle to source-only.
+ */
+export function staticAssetsOk(dir: string): boolean {
+  let html: string
+  try {
+    html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8')
+  } catch {
+    return false
+  }
+  html = html.replace(/<!--[\s\S]*?-->/g, '')
+  for (const m of html.matchAll(/<script[^>]+src=["']([^"']+)["']/gi)) {
+    const src = m[1]
+    if (/^(https?:)?\/\//.test(src) || src.startsWith('data:')) continue
+    const rel = src.split(/[?#]/)[0].replace(/^\.?\//, '')
+    if (rel && !fs.existsSync(path.join(dir, rel))) return false
+  }
+  return true
+}

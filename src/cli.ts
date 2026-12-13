@@ -29,6 +29,7 @@ import {
   resolveFiddle,
   runShell,
   tryShell,
+  staticAssetsOk,
   upgradeInsecureHtml,
   writeMeta
 } from './core.js'
@@ -476,28 +477,6 @@ function renderMode(dir: string, start: string): 'static' | 'build' | 'skip' {
     }
   }
   return fs.existsSync(path.join(dir, 'index.html')) ? 'static' : 'skip'
-}
-
-/**
- * A static fiddle only renders if the LOCAL scripts its index.html references
- * actually exist on disk. Many decade-old fiddles point at an app.js/bundle
- * that was a build artifact never committed — including those = a blank iframe.
- * Remote/CDN scripts can't be verified, so they're allowed through.
- */
-function staticAssetsOk(dir: string): boolean {
-  let html: string
-  try {
-    html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8')
-  } catch {
-    return false
-  }
-  for (const m of html.matchAll(/<script[^>]+src=["']([^"']+)["']/gi)) {
-    const src = m[1]
-    if (/^(https?:)?\/\//.test(src) || src.startsWith('data:')) continue
-    const rel = src.split(/[?#]/)[0].replace(/^\.?\//, '')
-    if (rel && !fs.existsSync(path.join(dir, rel))) return false
-  }
-  return true
 }
 
 /**

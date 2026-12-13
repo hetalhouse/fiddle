@@ -129,3 +129,24 @@ test('upgradeInsecureHtml: HTTPS gallery stops blocking http:// CDN scripts (the
   const once = upgradeInsecureHtml('<html><head></head></html>')
   assert.equal(upgradeInsecureHtml(once), once)
 })
+
+test('staticAssetsOk: a missing local script demotes the fiddle, but IE-only comment shims and CDN scripts do not', async () => {
+  const { staticAssetsOk } = await import('../src/core.ts')
+  const mk = (html: string, files: string[] = []) => {
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'fiddle-static-'))
+    fs.writeFileSync(path.join(d, 'index.html'), html)
+    for (const f of files) {
+      fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true })
+      fs.writeFileSync(path.join(d, f), '')
+    }
+    return d
+  }
+  assert.equal(staticAssetsOk(mk('<script src="app.js"></script>', ['app.js'])), true)
+  assert.equal(staticAssetsOk(mk('<script src="app.js"></script>')), false) // a never-committed build artifact
+  assert.equal(staticAssetsOk(mk('<script src="https://cdnjs.cloudflare.com/x.js"></script><script src="//cdn.x/y.js"></script>')), true)
+  // the three.js fiddles: html5shiv/respond live in an IE conditional comment and never load on a modern browser
+  const ie = '<!--[if lt IE 9]><script src="resources/js/html5shiv.js"></script><script src="resources/js/respond.min.js"></script><![endif]--><script src="app.js"></script>'
+  assert.equal(staticAssetsOk(mk(ie, ['app.js'])), true)
+  assert.equal(staticAssetsOk(mk(ie)), false) // …but the real script is still checked
+  assert.equal(staticAssetsOk(mk('<!-- <script src="old.js"></script> -->\n<script src="app.js"></script>', ['app.js'])), true) // commented-out code
+})
